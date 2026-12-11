@@ -1,0 +1,589 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="An interactive guide to policy gradients, actor-critic methods, PPO, GAE, and PPO for LLM fine-tuning.">
+  <title>Proximal Policy Optimization Lab</title>
+  <style>
+    :root {
+      --bg: #f3f6f3;
+      --surface: #fff;
+      --surface-alt: #edf4ef;
+      --border: rgba(25, 55, 39, .14);
+      --text: #192820;
+      --muted: #4e6256;
+      --subtle: #718278;
+      --accent: #18734d;
+      --accent-dark: #10583a;
+      --accent-soft: rgba(24, 115, 77, .12);
+      --orange: #b65b22;
+      --orange-soft: #fff2e8;
+      --green: #157347;
+      --amber: #9a5700;
+      --radius: 10px;
+      --font: "Aptos", "Segoe UI", system-ui, sans-serif;
+      --mono: "Cascadia Code", "Fira Code", Consolas, monospace;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.7 var(--font); }
+    button, input { font: inherit; }
+    header { display: flex; align-items: center; gap: 14px; padding: 14px 22px; background: rgba(255,255,255,.96); border-bottom: 1px solid var(--border); }
+    .logo { display: grid; width: 40px; height: 40px; flex: 0 0 auto; place-items: center; border-radius: 10px; background: var(--accent); color: #fff; font-size: 13px; font-weight: 850; }
+    header h1 { margin: 0; font-size: 16px; line-height: 1.3; }
+    header p { margin: 3px 0 0; color: var(--muted); font-size: 12px; }
+    .header-meta { margin-left: auto; color: var(--subtle); text-align: right; font-size: 12px; }
+    .header-meta strong { color: var(--muted); }
+    .layout { display: flex; min-height: calc(100vh - 69px); }
+    .sidebar { position: sticky; top: 0; display: flex; width: 240px; height: calc(100vh - 1px); flex: 0 0 auto; flex-direction: column; gap: 4px; overflow-y: auto; padding: 12px 10px; border-right: 1px solid var(--border); background: rgba(255,255,255,.62); }
+    .sidebar-section { padding: 10px 8px 4px; color: var(--subtle); font-size: 10px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }
+    .nav-btn { width: 100%; padding: 9px 10px; border: 0; border-radius: 7px; background: transparent; color: var(--muted); cursor: pointer; text-align: left; font-size: 13px; }
+    .nav-btn:hover, .nav-btn:focus-visible { background: var(--surface-alt); }
+    .nav-btn.active { background: var(--accent-soft); color: var(--accent-dark); font-weight: 750; }
+    .main { width: 100%; min-width: 0; padding: 20px 24px; }
+    .panel { width: 100%; max-width: 1020px; margin: 0 auto; }
+    [hidden] { display: none !important; }
+    .hero { position: relative; margin-bottom: 16px; padding: 22px 24px; overflow: hidden; border: 1px solid rgba(24,115,77,.2); border-radius: var(--radius); background: linear-gradient(110deg, #e1f0e5 0%, #f5f8ee 58%, #fff0df 100%); }
+    .hero:after { position: absolute; right: 3%; bottom: -64px; width: 190px; height: 140px; border: 1px solid rgba(24,115,77,.16); border-radius: 50%; content: ""; transform: rotate(-24deg); }
+    .hero h2 { position: relative; z-index: 1; margin: 0 0 8px; color: #164b35; font-size: 25px; line-height: 1.3; }
+    .hero p { position: relative; z-index: 1; max-width: 790px; margin: 0; color: var(--muted); }
+    .section-box { margin: 0 0 16px; padding: 18px 20px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+    .section-box h3 { margin: 0 0 9px; font-size: 19px; }
+    .section-box h4 { margin: 18px 0 6px; font-size: 16px; }
+    .section-box p { margin: 8px 0; color: var(--muted); }
+    .section-box ul, .section-box ol { margin: 8px 0; padding-left: 23px; color: var(--muted); }
+    .concept-grid, .stat-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 14px 0; }
+    .stat-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .concept, .stat-card { padding: 13px; border: 1px solid rgba(24,115,77,.17); border-radius: 8px; background: var(--surface-alt); }
+    .concept h3 { margin: 0 0 5px; font-size: 15px; }
+    .concept p, .stat-note { margin: 0; color: var(--muted); font-size: 13px; }
+    .stat-label { color: var(--subtle); font-size: 10px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+    .stat-value { margin: 4px 0; font-size: 18px; font-weight: 800; line-height: 1.25; }
+    .formula { margin: 13px 0; padding: 14px 16px; overflow-x: auto; border: 1px solid rgba(24,115,77,.2); border-radius: 8px; background: #f5faf6; color: var(--text); font: 14px/1.8 var(--mono); white-space: normal; }
+    figure { margin: 16px 0; }
+    figure img { display: block; width: 100%; max-height: 440px; object-fit: contain; border: 1px solid var(--border); border-radius: 8px; background: #fff; }
+    figure img.narrow { max-height: 310px; }
+    figcaption { margin-top: 6px; color: var(--subtle); font-size: 12px; }
+    .callout { margin: 14px 0; padding: 12px 15px; border-left: 4px solid var(--accent); border-radius: 4px; background: #eff7f0; color: var(--muted); }
+    .callout.warning { border-color: #db8a36; background: #fff7ec; }
+    .callout strong { color: var(--text); }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; margin: 12px 0; border-collapse: collapse; }
+    th, td { padding: 9px 11px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
+    th { background: var(--surface-alt); color: var(--subtle); font-size: 10px; letter-spacing: .06em; text-transform: uppercase; }
+    td { color: var(--muted); }
+    .calculator { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 14px 0; }
+    .field { display: flex; flex-direction: column; gap: 5px; color: var(--muted); font-size: 13px; font-weight: 650; }
+    .field input[type="number"] { width: 100%; padding: 9px 10px; border: 1px solid var(--border); border-radius: 7px; background: #fff; color: var(--text); }
+    .result { min-height: 60px; padding: 12px 14px; border: 1px solid #86c9a0; border-radius: 7px; background: #edf9f0; color: #166534; }
+    .result p { margin: 3px 0; }
+    .action-btn { padding: 9px 14px; border: 0; border-radius: 7px; background: var(--accent); color: #fff; cursor: pointer; font-weight: 700; }
+    .action-btn:hover, .action-btn:focus-visible { background: var(--accent-dark); }
+    .flow { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 9px; margin: 16px 0; }
+    .flow-step { position: relative; min-height: 96px; padding: 12px; border: 1px solid var(--border); border-radius: 8px; background: #fff; }
+    .flow-step b { display: block; margin-bottom: 5px; color: var(--accent-dark); font-size: 13px; }
+    .flow-step span { color: var(--muted); font-size: 12px; }
+    .process-gallery { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 16px 0; }
+    .process-figure { margin: 0; padding: 10px; border: 1px solid var(--border); border-radius: 8px; background: #fff; }
+    .process-figure img { width: 100%; max-height: none; margin: 0; }
+    .process-figure figcaption { margin: 8px 2px 2px; }
+    .process-figure p { margin: 2px 2px 0; }
+    .process-figure:last-child { grid-column: 1 / -1; }
+    .algorithm-controls { display: flex; flex-wrap: wrap; gap: 7px; margin: 12px 0; }
+    .algorithm-controls button { padding: 7px 11px; border: 1px solid var(--border); border-radius: 6px; background: #fff; color: var(--muted); cursor: pointer; font-size: 13px; }
+    .algorithm-controls button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-dark); font-weight: 750; }
+    .algorithm-phase { margin: 12px 0; padding: 12px 14px; border: 1px solid var(--border); border-left: 4px solid transparent; border-radius: 7px; background: #fff; }
+    .algorithm-phase.is-focused { border-left-color: var(--accent); background: #f7fbf7; }
+    .algorithm-phase h4 { margin: 0 0 8px; font-size: 15px; }
+    .algorithm-code { margin: 0; overflow-x: auto; color: #20352a; font: 13px/1.75 var(--mono); white-space: pre; }
+    .algorithm-explanation { min-height: 52px; }
+    .source-list li { margin: 8px 0; overflow-wrap: anywhere; }
+    a { color: var(--accent-dark); }
+    .credit { color: var(--subtle); font-size: 12px; }
+    @media (max-width: 850px) { .sidebar { width: 215px; } .stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .flow { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+    @media (max-width: 650px) {
+      header { align-items: flex-start; padding: 12px 14px; }
+      .header-meta { display: none; }
+      .layout { display: block; }
+      .sidebar { position: static; width: 100%; height: auto; max-height: 280px; border-right: 0; border-bottom: 1px solid var(--border); }
+      .main { padding: 14px; }
+      .concept-grid, .stat-grid, .calculator { grid-template-columns: 1fr; }
+      .flow, .process-gallery { grid-template-columns: 1fr; }
+      .process-figure:last-child { grid-column: auto; }
+      .hero { padding: 18px; }
+      .hero h2 { font-size: 22px; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="logo" aria-hidden="true">PPO</div>
+    <div>
+      <h1>Policy Optimization Lab</h1>
+      <p>From Policy gradients to PPO</p>
+    </div>
+    <div class="header-meta">
+      <div><strong>PMAIDE RL Lab</strong> &middot; CSE908</div>
+      <div>Topic: Policy gradients, Actor-Critic, A2C, PPO, and GAE</div>
+    </div>
+  </header>
+
+  <div class="layout">
+    <nav class="sidebar" aria-label="PPO lab lessons">
+      <div class="sidebar-section">Foundations</div>
+      <button class="nav-btn active" type="button" data-panel="policy" aria-current="page">Policy-based methods</button>
+      <button class="nav-btn" type="button" data-panel="reinforce">Policy gradients &amp; REINFORCE</button>
+      <button class="nav-btn" type="button" data-panel="variance">The variance problem</button>
+      <button class="nav-btn" type="button" data-panel="actor-critic">Actor-critic</button>
+      <button class="nav-btn" type="button" data-panel="a2c">Advantage Actor-Critic (A2C)</button>
+      <div class="sidebar-section">PPO</div>
+      <button class="nav-btn" type="button" data-panel="intuition">PPO intuition</button>
+      <button class="nav-btn" type="button" data-panel="objective">Clipped objective</button>
+      <button class="nav-btn" type="button" data-panel="visualizer">Objective visualizer</button>
+      <button class="nav-btn" type="button" data-panel="gae">Generalized Advantage Estimation</button>
+      <button class="nav-btn" type="button" data-panel="algorithm">PPO algorithm walkthrough</button>
+      <div class="sidebar-section">Applications</div>
+      <button class="nav-btn" type="button" data-panel="implementation">PPO Implementation</button>
+      <button class="nav-btn" type="button" data-panel="references">References</button>
+    </nav>
+
+    <main class="main">
+      <section class="panel" id="panel-policy">
+        <div class="hero"><h2>What are policy-based methods?</h2><p>Instead of first learning action scores and deriving behavior from them, represent the policy itself and optimize its parameters.</p></div>
+        <div class="section-box">
+          <h3>Two routes to a policy</h3>
+          <div class="table-wrap"><table>
+            <thead><tr><th>Family</th><th>What is learned?</th><th>How is an action chosen?</th></tr></thead>
+            <tbody>
+              <tr><td>Value-based</td><td>Values such as Q(s,a), estimating expected future reward.</td><td>Usually select a high-value action, with exploration added (for example, ε-greedy).</td></tr>
+              <tr><td>Policy-based</td><td>A parameterized policy π<sub>θ</sub>(a|s), mapping a state to action probabilities or a continuous-action distribution.</td><td>Sample from the policy or use its distribution's deterministic summary.</td></tr>
+            </tbody>
+          </table></div>
+          <figure><img src="./images/policy-based.png" alt="Diagram contrasting value-based and policy-based reinforcement learning approaches"><figcaption>Policy-based and value-based learning overview.</figcaption></figure>
+          <div class="formula">π<sub>θ</sub>(a | s) = probability (or density) of choosing action a in state s</div>
+          <p>The parameters θ is a neural-network weights. Changing θ changes the action distribution, and therefore changes which trajectories the environment is likely to produce.</p>
+          <p>Our objective then is to maximize the performance of the parameterized policy using gradient ascent.</p>
+        </div>
+      </section>
+
+      <section class="panel" id="panel-reinforce" hidden>
+        <div class="hero"><h2>Policy gradients and Monte Carlo REINFORCE</h2><p>A differentiable policy gives a direct route for increasing the likelihood of actions that produced good returns.</p></div>
+        <div class="section-box">
+          <h3>Neural policy approximation</h3>
+          <p>For a discrete action space, a neural network can output logits, convert them to a probability distribution, and sample an action. The log-probability of the sampled action is differentiable with respect to the network parameters.</p>
+          <figure><img src="./images/policy-gradient.jpg" alt="Diagram showing the policy-gradient process from state input to sampled action and learning update"><figcaption>Policy-gradient learning overview.</figcaption></figure>
+        </div>
+        <div class="section-box">
+          <h3>Monte Carlo REINFORCE loop</h3>
+          <ol>
+            <li>Run the current policy until the episode ends; record states, actions, and rewards.</li>
+            <li>Compute a cumulative return R<sub>t</sub> for each time step, often with discount γ.</li>
+            <li>Accumulate return-weighted log-probability gradients.</li>
+            <li>Update θ and collect fresh data using the updated policy.</li>
+          </ol>
+          <div class="formula">θ ← θ + α ∇<sub>θ</sub> J(θ)</div>
+          <figure><img src="./images/policy_gradient_reinforce.png" alt="Diagram showing the policy-gradient process for Reinforce algorithm"><figcaption>policy-gradient process for Reinforce algorithm.</figcaption></figure>
+          <div class="callout">The full-episode return is a Monte Carlo target: it does not bootstrap from a learned future value, but it can be noisy and delayed.</div>
+        </div>
+      </section>
+
+      <section class="panel" id="panel-variance" hidden>
+        <div class="hero"><h2>Why can REINFORCE updates have high variance?</h2><p>The policy gradient is estimated from sampled trajectories, and a trajectory's return can change substantially from one episode to another.</p></div>
+        <div class="section-box">
+          <h3>Same start, different outcome</h3>
+          <p>There are two sources of randomness: the environment may have random events, and the policy may sample different actions. Consequently, starting from the same state can lead to different trajectories and very different returns across episodes.</p>
+          <p>Since REINFORCE scales each sampled action's gradient by its return, a high-return episode can push a set of actions upward while a low-return episode pushes those same choices downward. This variation in the gradient estimate makes learning noisy.</p>
+          <figure><img src="./images/variance.jpg" alt="Course illustration explaining the high variance of Monte Carlo policy-gradient returns"><figcaption>Monte Carlo return variability.</figcaption></figure>
+          <div class="formula">ĝ = Σ<sub>t</sub> G<sub>t</sub> ∇<sub>θ</sub> log π<sub>θ</sub>(a<sub>t</sub> | s<sub>t</sub>)</div>
+          <p>If G<sub>t</sub> swings widely between trajectories, the direction and magnitude of ĝ can swing too. Averaging more trajectories can reduce sampling noise, but collecting them costs environment interactions and computation.</p>
+          <div class="callout"><strong>Terminology:</strong> the usual issue is high variance in the stochastic gradient estimator, not that the gradient of one fixed deterministic calculation is itself random.</div>
+        </div>
+        <div class="section-box">
+          <h3>Why a baseline helps</h3>
+          <p>Subtracting a state-independent baseline that does not depend on the sampled action can reduce variance without changing the expected policy gradient. A baseline value, often an estimate of the expected return from state s<sub>t</sub>, provides a reference point.</p>
+          <div class="formula">ĝ = Σ<sub>t</sub> (G<sub>t</sub> - b<sub>t</sub>) ∇<sub>θ</sub> log π<sub>θ</sub>(a<sub>t</sub> | s<sub>t</sub>)</div>
+          <p>The difference answers a relative question: was this action better or worse than expected at this state? Positive value raises its probability; negative value lowers it.</p>
+        </div>
+      </section>
+
+      <section class="panel" id="panel-actor-critic" hidden>
+        <div class="hero"><h2>Actor-critic: learn a policy and a reference</h2><p>A critic estimates value and supplies a lower-noise learning signal to the actor.</p></div>
+        <div class="section-box">
+          <h3>Two learned components</h3>
+          <div class="concept-grid">
+            <div class="concept"><h3>Actor</h3><p>Policy π<sub>θ</sub>(a|s). Chooses or samples an action from the current state.</p></div>
+            <div class="concept"><h3>Critic</h3><p>Value function V<sub>φ</sub>(s), or another action/state value estimator, evaluates expected future reward.</p></div>
+          </div>
+          <p>We learn two function approximations: <br>
+            A policy that controls how our agent acts: π<sub>θ</sub>(a|s) <br>
+            A value function to assist the policy update by measuring how good the action taken is: Q<sub>φ</sub>(s, a)</p>
+          <figure><img src="./images/ac-nn.png" alt="Diagram showing the actor-critic nn architecture"><figcaption>Actor-critic neural networks</figcaption></figure>
+          <h3>The actor-critic process</h3>
+          <p>At every time step, the two networks use the same interaction loop: the actor chooses an action, the critic judges it, and both networks improve from the resulting experience.</p>
+          <div class="process-gallery">
+            <figure class="process-figure">
+              <img src="./images/ac-step1.jpg" alt="Actor-critic process step 1: the state is passed to the actor and critic">
+              <p><strong>Step 1 · Observe and act:</strong> At time t, state S<sub>t</sub> enters both networks and the actor outputs action A<sub>t</sub>.</p>
+              <figcaption>Actor-critic process, step 1.</figcaption>
+            </figure>
+            <figure class="process-figure">
+              <img src="./images/ac-step2.jpg" alt="Actor-critic process step 2: the critic estimates the action value">
+              <p><strong>Step 2 · Critic estimate:</strong> The critic uses S<sub>t</sub> and A<sub>t</sub> to compute Q̂<sub>w</sub>(S<sub>t</sub>, A<sub>t</sub>) and judge the action.</p>
+              <figcaption>Actor-critic process, step 2.</figcaption>
+            </figure>
+            <figure class="process-figure">
+              <img src="./images/ac-step3.jpg" alt="Actor-critic process step 3: the environment returns the next state and reward">
+              <p><strong>Step 3 · Environment feedback:</strong> A<sub>t</sub> produces reward R<sub>t+1</sub> and the next state S<sub>t+1</sub>, which return to both networks.</p>
+              <figcaption>Actor-critic process, step 3.</figcaption>
+            </figure>
+            <figure class="process-figure">
+              <img src="./images/ac-step4.jpg" alt="Actor-critic process step 4: the actor updates its policy parameters">
+              <p><strong>Step 4 · Actor update:</strong> The Q-value supplies the learning signal for changing the policy parameters θ.</p>
+              <figcaption>Actor-critic process, step 4.</figcaption>
+            </figure>
+            <figure class="process-figure">
+              <img src="./images/ac-step5.jpg" alt="Actor-critic process step 5: the critic updates and the next action is chosen">
+              <p><strong>Step 5 · Critic update:</strong> The critic updates parameters w from the TD error, while the improved actor takes A<sub>t+1</sub> at S<sub>t+1</sub>.</p>
+              <figcaption>Actor-critic process, step 5.</figcaption>
+            </figure>
+          </div>
+          <div class="callout"><strong>The paired update:</strong> the critic helps the actor learn with lower-variance feedback, while the actor's changing behavior gives the critic new actions and returns to evaluate.</div>
+        </div>
+      </section>
+
+      <section class="panel" id="panel-a2c" hidden>
+        <div class="hero"><h2>Advantage Actor-Critic (A2C)</h2><p>Use an advantage estimate instead of a raw return so the actor learns from whether an action was better than expected.</p></div>
+        <div class="section-box">
+          <h3>Adding advantage in actor-critic (A2C)</h3>
+          <p>We can stabilize learning further by using the advantage function as the critic's signal instead of the raw action value. The advantage measures how much better or worse an action is compared with the average value of the state.</p>
+          <div class="concept-grid">
+            <div class="concept"><h3>Advantage signal</h3><p>Compares an action's observed or estimated return with the critic's state-value baseline.</p></div>
+          </div>
+          <div class="formula">A(s, a) = Q(s, a) − V(s)</div>
+          <figure>
+            <img src="./images/a2c-advantage1.jpg" alt="Advantage function A(s,a) equals Q(s,a) minus V(s)">
+            <figcaption>Advantage as the action value relative to the state's average value.</figcaption>
+          </figure>
+          <p>In other words, the advantage is the extra reward obtained by taking action a in state s compared with the expected reward from that state. It asks whether this action is beyond the state's baseline.</p>
+          <div class="concept-grid">
+            <div class="concept"><h3>A(s, a) &gt; 0</h3><p>The action performs better than the state baseline, so the actor's gradient is pushed toward increasing its probability.</p></div>
+            <div class="concept"><h3>A(s, a) &lt; 0</h3><p>The action performs worse than the state baseline, so the actor's gradient is pushed toward decreasing its probability.</p></div>
+            <div class="concept"><h3>A(s, a) = 0</h3><p>The action is close to the state's expected value, so it provides little relative policy-learning signal.</p></div>
+          </div>
+          <h3>Estimating the advantage with the TD error</h3>
+          <p>Implementing the advantage directly requires both Q(s,a) and V(s). A2C avoids this by estimating the advantage with the one-step temporal-difference error.</p>
+          <div class="formula">A(s, a) ≈ δ<sub>t</sub> = r<sub>t</sub> + γ V(s<sub>t+1</sub>) − V(s<sub>t</sub>)</div>
+          <figure>
+            <img src="./images/a2c-advantage2.jpg" alt="Advantage function estimated as TD error r plus gamma V next state minus V current state">
+            <figcaption>The TD error estimates advantage using one value function.</figcaption>
+          </figure>
+          <p>For a positive TD error, the observed result was better than the critic's previous estimate. For a negative TD error, it was worse. The policy-gradient update uses this relative signal to strengthen or weaken the sampled action.</p>
+          <h3>One-step temporal-difference estimate</h3>
+          <div class="formula">δ<sub>t</sub> = r<sub>t</sub> + γ V<sub>φ</sub>(s<sub>t+1</sub>) − V<sub>φ</sub>(s<sub>t</sub>)</div>
+          <p>For a nonterminal step, δ<sub>t</sub> is a one-step advantage estimate: the observed reward plus bootstrapped next-state value, minus the current estimate. Terminal handling removes the next-state bootstrap.</p>
+        </div>
+        <div class="section-box">
+          <h3>Where PPO fits</h3>
+          <p>PPO is commonly implemented as an actor-critic algorithm. It uses a critic to estimate values and advantages, and a clipped policy objective to make policy optimization less prone to destructive updates over multiple epochs on the collected rollout.</p>
+          <div class="callout warning">Actor-critic mainly improves the learning signal by estimating a baseline / advantage. PPO adds a separate mechanism that limits the incentive for large policy-ratio changes.</div>
+        </div>
+      </section>
+
+      <section class="panel" id="panel-intuition" hidden>
+        <div class="hero"><h2>PPO intuition: improve, but keep the step measured</h2><p>Use recent experience to improve the policy without letting one batch create an excessively aggressive update.</p></div>
+        <div class="section-box">
+          <h3>Why stay close to the data-collecting policy?</h3>
+          <p>Policy-gradient methods can become unstable if a single update changes action probabilities too much. PPO compares the new policy with the policy that generated the rollout and tempers the objective when their action-probability ratio moves outside a chosen interval.</p>
+          <ul>
+            <li>A too-big step in a policy update can result in falling “off the cliff” (getting a bad policy) and taking a long time or even having no possibility to recover.</li>
+            <li>So, we want to get a best possible policy with the stable learning</li>
+          </ul>
+          <figure><img src="./images/policy-update-cliff.jpg" class="narrow" alt="Performance cliff illustration motivating conservative policy updates"><figcaption>Illustration of a performance cliff from a large policy update.</figcaption></figure>
+          <div class="formula">r<sub>t</sub>(θ) = π<sub>θ</sub>(a<sub>t</sub>|s<sub>t</sub>) / π<sub>θold</sub>(a<sub>t</sub>|s<sub>t</sub>)</div>
+          <p>PPO clip uses this ratio inside a surrogate objective. It is a simple alternative to a more elaborate constrained optimization procedure; it does not mean every policy change is literally clipped as a parameter vector.</p>
+          <p>
+            <b>So with PPO, we update the policy conservatively.</b> To do so, we need to measure how much the current policy changed compared to the former one using a ratio calculation between the current and former policy. And we clip this ratio in a range [1 − ϵ, 1 + ϵ]
+            meaning that we <b>remove the incentive for the current policy to go too far from the old one (hence the proximal policy term)</b>.
+          </p>
+        </div>
+      </section>
+
+      <section class="panel" id="panel-algorithm" hidden>
+        <div class="hero"><h2>PPO, step by step</h2><p>Follow the actor-critic PPO loop from rollout collection through advantage estimation and repeated mini-batch updates.</p></div>
+        <div class="section-box">
+          <h3>Algorithm inputs</h3>
+          <div class="table-wrap"><table>
+            <thead><tr><th>Symbol</th><th>Meaning</th></tr></thead>
+            <tbody>
+              <tr><td>N, T</td><td>Number of parallel environments and rollout steps collected from each one.</td></tr>
+              <tr><td>K, M</td><td>Optimization epochs per rollout and mini-batch size.</td></tr>
+              <tr><td>γ, λ</td><td>Reward discount and GAE trace parameter.</td></tr>
+              <tr><td>ε</td><td>PPO probability-ratio clip range.</td></tr>
+              <tr><td>c₁, c₂</td><td>Value-loss and entropy coefficients in the common combined-loss convention.</td></tr>
+              <tr><td>α<sub>θ</sub>, α<sub>φ</sub></td><td>Actor and critic optimizer learning rates; typically configured with the optimizer.</td></tr>
+            </tbody>
+          </table></div>
+        </div>
+        <div class="section-box">
+          <h3>Actor-critic PPO pseudocode</h3>
+          <figure>
+            <img src="./images/PPO-pseudocode.png" alt="PPO pseudocode">
+            <figcaption>PPO pseudocode.</figcaption>
+          </figure>
+        </div>
+        <div class="section-box">
+          <h3>Read the update carefully</h3>
+          <p><strong>Rollout snapshot:</strong> θ<sub>old</sub> stays fixed while the K optimization epochs reuse the collected data. New log-probabilities are recalculated after each update; old log-probabilities remain stored.</p>
+        </div>
+      </section>
+
+      <section class="panel" id="panel-objective" hidden>
+        <div class="hero"><h2>The clipped surrogate objective</h2><p>Compare new and old action probabilities, multiply by an advantage, and use the more conservative of clipped and unclipped terms.</p></div>
+        <div class="section-box">
+          <h3>Build the objective</h3>
+          <p>The policy surrogate would be r<sub>t</sub>A<sub>t</sub>. To reduce excessive incentives when the ratio moves far from 1, PPO also evaluates a clipped ratio and takes the minimum:</p>
+          <div class="formula">L<sub>clip</sub>(θ) = E<sub>t</sub>[ min( r<sub>t</sub>(θ) A<sub>t</sub>, clip(r<sub>t</sub>(θ), 1−ε, 1+ε) A<sub>t</sub> ) ]</div>
+          <figure><img src="./images/ppo-surrogate.jpg" alt="Diagram of PPO's clipped surrogate objective"><figcaption>Clipped surrogate objective.</figcaption></figure>
+          <figure><img src="./images/ppo-ratio.jpg" class="narrow" alt="Diagram explaining the probability ratio between old and current policies"><figcaption>Probability ratio intuition.</figcaption></figure>
+          <figure><img src="./images/ppo-ratio-function2.jpg" class="narrow" alt="Ratio function comparing the current policy probability with the old policy probability"><figcaption>The ratio function.</figcaption></figure>
+          <ul>
+            <li>r<sub>t</sub> = 1: the sampled action has the same probability under the current and old policies.</li>
+            <li>r<sub>t</sub> &gt; 1: the action is more likely under the current policy.</li>
+            <li>r<sub>t</sub> &lt; 1: the action is less likely under the current policy.</li>
+          </ul>
+          
+
+        </div>
+      </section>
+
+      <section class="panel" id="panel-visualizer" hidden>
+        <div class="hero"><h2>Explore the clipped objective</h2><p>Change the probability ratio, advantage, and clip range. See which surrogate term supplies the objective for this sample.</p></div>
+        <div class="section-box">
+          <h3>Six ratio-and-advantage cases</h3>
+          <figure><img src="./images/ppo-clipped.jpg" alt="Illustration of how clipping affects the PPO surrogate objective"><figcaption>Clipped objective illustration.</figcaption></figure>
+          <p>For each sampled action, PPO compares the unclipped term ρA with the clipped term clip(ρ, 1−ε, 1+ε)A, then takes the smaller value. The sign of the advantage determines which direction would improve the action's probability.</p>
+          <figure><img src="./images/ppo-case-recap.jpg" alt="Six-case PPO clipping table with objective graphs for positive and negative advantages"><figcaption>Six clipping cases and their objective curves; adapted from Daniel Bick's <a href="https://fse.studenttheses.ub.rug.nl/25709/1/mAI_2021_BickD.pdf" target="_blank" rel="noopener noreferrer">PPO explanation</a>.</figcaption></figure>
+          <div class="table-wrap"><table>
+            <thead><tr><th>Case</th><th>Ratio</th><th>Advantage</th><th>Selected behavior</th><th>Effect for this sample</th></tr></thead>
+            <tbody>
+              <tr><td>1</td><td>Within bounds</td><td>A &gt; 0</td><td>Clipped and unclipped terms match</td><td>Increase the action probability; the objective rewards the change.</td></tr>
+              <tr><td>2</td><td>Within bounds</td><td>A &lt; 0</td><td>Clipped and unclipped terms match</td><td>Decrease the action probability; the objective rewards the change.</td></tr>
+              <tr><td>3</td><td>Below 1−ε</td><td>A &gt; 0</td><td>Unclipped term is smaller</td><td>Increase the probability back toward the clip interval.</td></tr>
+              <tr><td>4</td><td>Below 1−ε</td><td>A &lt; 0</td><td>Clipped term is smaller</td><td>Plateau: no further incentive to decrease this action's probability.</td></tr>
+              <tr><td>5</td><td>Above 1+ε</td><td>A &gt; 0</td><td>Clipped term is smaller</td><td>Plateau: no further incentive to increase this action's probability.</td></tr>
+              <tr><td>6</td><td>Above 1+ε</td><td>A &lt; 0</td><td>Unclipped term is smaller</td><td>Decrease the probability back toward the clip interval.</td></tr>
+            </tbody>
+          </table></div>
+          <div class="callout">When the clipped term is the minimum (cases 4 and 5), its derivative with respect to the ratio is zero for this sample. Cases 3 and 6 remain on the unclipped branch so the update can move the ratio back toward the interval. This does not imply the entire policy-network gradient is zero; other samples and loss terms still contribute.</div>
+          <p>If A = 0, both objective terms are zero and this sample supplies no policy-gradient signal, regardless of the ratio.</p>
+        </div>
+        <div class="section-box">
+          <h3>Single-sample objective explorer</h3>
+          <p>Set the inputs to reproduce any row above. PPO maximizes this per-sample objective as part of a batch; the illustration is not a complete training run.</p>
+          <div class="calculator">
+            <label class="field" for="ratio-input">Probability ratio r
+              <input id="ratio-input" type="number" min="0" step="0.01" value="1.35">
+            </label>
+            <label class="field" for="advantage-input">Advantage A
+              <input id="advantage-input" type="number" step="0.01" value="1.2">
+            </label>
+            <label class="field" for="epsilon-input">Clip range ε
+              <input id="epsilon-input" type="number" min="0" max="0.99" step="0.01" value="0.2">
+            </label>
+          </div>
+          <div id="ppo-result" class="result" aria-live="polite"></div>
+          <div class="callout warning">Clipping removes incentive to push farther only when the clipped term is selected. Outside the interval, the unclipped branch can still encourage a change back toward the bounds.</div>
+          <div class="section-box">
+          <h3>Actor-critic PPO loss</h3>
+            <p>A practical PPO learner usually combines the policy term with value-function learning and an entropy term that can encourage exploration:</p>
+            <figure><img src="./images/ppo-objective.jpg" alt="Diagram summarizing the combined PPO objective"><figcaption>Combined PPO objective overview.</figcaption></figure>
+        </div>
+        </div>
+      </section>
+
+      <section class="panel" id="panel-gae" hidden>
+        <div class="hero"><h2>Generalized Advantage Estimation</h2><p>GAE blends short-horizon temporal-difference residuals into a smoother advantage estimate, balancing variance against bias.</p></div>
+        <div class="section-box">
+          <h3>From one-step TD error to an advantage trace</h3>
+          <p>Start with the value-function TD residual. For terminal transitions, the next-state value term is zero:</p>
+          <div class="formula">δ<sub>t</sub> = r<sub>t</sub> + γ V(s<sub>t+1</sub>) − V(s<sub>t</sub>)</div>
+          <p>GAE sums future residuals with exponentially decaying weights:</p>
+          <div class="formula">A<sub>t</sub><sup>GAE(γ,λ)</sup> = δ<sub>t</sub> + (γλ)δ<sub>t+1</sub> + (γλ)<sup>2</sup>δ<sub>t+2</sub> + ...</div>
+          <div class="formula">A<sub>t</sub><sup>GAE(γ,λ)</sup> = δ<sub>t</sub> + (γλ)A<sub>t+1</sub><sup>GAE(γ,λ)</sup> </div>
+          
+          <div class="formula">A<sub>t</sub><sup>GAE(γ,λ)</sup> = Σ<sub>l=0</sub><sup>∞</sup> (γλ)<sup>l</sup>δ<sub>t+l</sub></div>
+          <p>Substituting λ = 1:</p>
+          <div class="formula">A<sub>t</sub> = Σ<sub>l=0</sub><sup>∞</sup> γ<sup>l</sup>δ<sub>t+l</sub></div>
+          <p>We get:</p>
+          <div class="formula">A<sub>t</sub> = Σ<sub>l=0</sub><sup>∞</sup> γ<sup>l</sup>r<sub>t+l</sub> − V(s<sub>t</sub>)</div>
+          <p>Therefore:</p>
+          <div class="formula"><strong>A<sub>t</sub> = G<sub>t</sub> − V(s<sub>t</sub>)</strong></div>
+          
+          <p>γ discounts future rewards; λ controls how quickly later TD errors fade. GAE therefore introduces a tunable bias-variance trade-off through λ:</p>
+          <div class="concept-grid">
+            <div class="concept"><h3>λ = 0: one-step TD advantage</h3><p>A<sub>t</sub> = δ<sub>t</sub>. This generally has lower variance, but is more dependent on the critic's accuracy because it bootstraps from V(s<sub>t+1</sub>).</p></div>
+            <div class="concept"><h3>λ = 1: Monte Carlo-style advantage</h3><p>The advantage includes the full discounted TD-error trace. This generally has higher variance, but is less dependent on bootstrapped value estimates.</p></div>
+          </div>
+          <p>Intermediate λ values balance these effects: smaller λ favors critic accuracy and lower variance, while larger λ favors longer observed returns and can increase variance.</p>
+          <p>The actor can update using δ or a longer-horizon advantage estimate; the critic learns to predict returns. The critic trades some Monte Carlo variance for approximation error (bias), so a learned baseline helps but is not automatically perfect.</p>
+          <div class="callout">GAE is only an advantage estimator. Value target is estimated by adding the value baseline with advantage.</div>
+        </div>
+        <div class="section-box">
+          <h3>GAE trace calculator</h3>
+          <p>Enter a short sequence of TD residuals. The calculator evaluates A<sub>0</sub> = δ<sub>0</sub> + γλδ<sub>1</sub> + (γλ)<sup>2</sup>δ<sub>2</sub> + (γλ)<sup>3</sup>δ<sub>3</sub>.</p>
+          <div class="calculator">
+            <label class="field" for="gae-delta-0">δ₀<input id="gae-delta-0" type="number" step="any" value="1.0"></label>
+            <label class="field" for="gae-delta-1">δ₁<input id="gae-delta-1" type="number" step="any" value="0.5"></label>
+            <label class="field" for="gae-delta-2">δ₂<input id="gae-delta-2" type="number" step="any" value="-0.2"></label>
+            <label class="field" for="gae-delta-3">δ₃<input id="gae-delta-3" type="number" step="any" value="0.3"></label>
+            <label class="field" for="gae-gamma">Discount γ<input id="gae-gamma" type="number" min="0" max="1" step="0.01" value="0.99"></label>
+            <label class="field" for="gae-lambda">Trace parameter λ<input id="gae-lambda" type="number" min="0" max="1" step="0.01" value="0.95"></label>
+          </div>
+          <div id="gae-result" class="result" aria-live="polite"></div>
+        </div>
+      </section>
+
+      <section class="panel" id="panel-rlhf" hidden>
+        <div class="hero"><h2>PPO for fine-tuning a language model</h2><p>In RLHF, a language model policy generates responses, a reward model scores them, and PPO updates the policy while discouraging both harmful jumps and excessive drift from a reference model.</p></div>
+        <div class="section-box">
+          <h3>One RLHF-PPO training loop</h3>
+          <div class="flow">
+            <div class="flow-step"><b>Prompt</b><span>Sample a prompt from the training set.</span></div>
+            <div class="flow-step"><b>Policy LM</b><span>Generate response tokens; store token log-probabilities and values.</span></div>
+            <div class="flow-step"><b>Reward</b><span>A reward model scores the completed response.</span></div>
+            <div class="flow-step"><b>Shape</b><span>Subtract a reference-policy KL penalty across generated tokens.</span></div>
+            <div class="flow-step"><b>Optimize</b><span>Estimate advantages and apply PPO updates to the policy and value head.</span></div>
+          </div>
+          <p>A generated response is a trajectory: each token is an action, the preceding prompt and tokens form the state, and the reward signal is usually strongest at the end of the sequence. A value head estimates expected future reward at each token position.</p>
+        </div>
+        <div class="section-box">
+          <h3>Two different kinds of “stay close”</h3>
+          <div class="table-wrap"><table>
+            <thead><tr><th>Mechanism</th><th>What it compares</th><th>Why it's used</th></tr></thead>
+            <tbody>
+              <tr><td>PPO ratio clipping</td><td>Current policy vs. rollout (old) policy on sampled tokens.</td><td>Limits the surrogate's incentive for an overly large update on the batch.</td></tr>
+              <tr><td>Reference KL penalty</td><td>Fine-tuned policy vs. a fixed reference language model.</td><td>Regularizes reward optimization to reduce unwanted drift from the reference behavior.</td></tr>
+            </tbody>
+          </table></div>
+          <div class="formula">r<sub>t</sub> = π<sub>θ</sub>(y<sub>t</sub>|x, y&lt;t) / π<sub>old</sub>(y<sub>t</sub>|x, y&lt;t)<br>r<sub>t</sub><sup>shaped</sup> ≈ r<sub>t</sub><sup>reward</sup> − β · KL(π<sub>θ</sub> || π<sub>ref</sub>)</div>
+          <p>Implementations often use a sampled token-level approximation for the KL contribution and may distribute the terminal reward across the response using a particular convention. Exact estimators and loss details differ between RLHF systems.</p>
+          <p>The PPO clipped objective then uses token-level advantages computed from shaped rewards and value predictions. The reference model is not the same as the old policy snapshot: the old policy supports the PPO ratio, while the reference supports a separate regularizer.</p>
+          <div class="callout warning"><strong>Not the same control:</strong> clipping PPO ratios does not replace the reference-model KL penalty. They address different comparisons and may both appear in the same fine-tuning setup.</div>
+        </div>
+      </section>
+
+      <section class="panel" id="panel-implementation" hidden>
+        <div class="hero"><h2>PPO Implementation</h2><p>Open the interactive PPO notebook in Google Colab.</p></div>
+        <div class="section-box">
+          <h3>Open the notebook</h3>
+          <p><a class="action-btn" href="https://colab.research.google.com/drive/13w5iDRSUrumGtfQkcjCYhEAJX8-NbSSf?usp=sharing" target="_blank" rel="noopener noreferrer">Open PPO code in Google Colab</a></p>
+        </div>
+      </section>
+
+      <section class="panel" id="panel-references" hidden>
+        <div class="hero"><h2>References and image credits</h2><p>Lesson text is original except some parts, concise study material informed by the linked course units. Downloaded figures are stored locally for this lab.</p></div>
+        <div class="section-box">
+          <h3>References</h3>
+          <ol class="source-list">
+            <li><a href="https://huggingface.co/learn/deep-rl-course/en/unit4/what-are-policy-based-methods" target="_blank" rel="noopener noreferrer">What are policy-based methods?</a></li>
+            <li><a href="https://huggingface.co/learn/deep-rl-course/en/unit4/policy-gradient" target="_blank" rel="noopener noreferrer">Policy-gradient methods and REINFORCE</a></li>
+            <li><a href="https://huggingface.co/learn/deep-rl-course/en/unit6/introduction" target="_blank" rel="noopener noreferrer">Actor-critic introduction</a></li>
+            <li><a href="https://huggingface.co/learn/deep-rl-course/en/unit6/variance-problem" target="_blank" rel="noopener noreferrer">Variance problem in REINFORCE</a></li>
+            <li><a href="https://huggingface.co/learn/deep-rl-course/en/unit6/advantage-actor-critic" target="_blank" rel="noopener noreferrer">Advantage actor-critic</a></li>
+            <li><a href="https://huggingface.co/learn/deep-rl-course/en/unit8/introduction" target="_blank" rel="noopener noreferrer">PPO introduction</a></li>
+            <li><a href="https://huggingface.co/learn/deep-rl-course/en/unit8/intuition-behind-ppo" target="_blank" rel="noopener noreferrer">Intuition behind PPO</a></li>
+            <li><a href="https://huggingface.co/learn/deep-rl-course/en/unit8/clipped-surrogate-objective" target="_blank" rel="noopener noreferrer">Clipped surrogate objective</a></li>
+            <li><a href="https://huggingface.co/learn/deep-rl-course/en/unit8/visualize" target="_blank" rel="noopener noreferrer">Visualizing the clipped objective</a></li>
+            <li><a href="https://fse.studenttheses.ub.rug.nl/25709/1/mAI_2021_BickD.pdf" target="_blank" rel="noopener noreferrer">Towards Delivering a Coherent Self-Contained Explanation of Proximal Policy Optimization” by Daniel Bick, especially part 3.4.</a></li>
+          </ol>
+          <h3>Image source</h3>
+          <p>Figures in <code>images/</code> were downloaded from the <a href="https://huggingface.co/datasets/huggingface-deep-rl-course/course-images" target="_blank" rel="noopener noreferrer">Hugging Face Deep RL Course course-images dataset</a>. Source figures remain credited to their respective authors; consult the dataset and course terms for reuse conditions.</p>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    const navigationButtons = document.querySelectorAll('.nav-btn');
+    const panels = document.querySelectorAll('.panel');
+
+    navigationButtons.forEach((button) => {
+      button.addEventListener('click', () => {
+        const selectedPanel = button.dataset.panel;
+        navigationButtons.forEach((item) => {
+          const isActive = item === button;
+          item.classList.toggle('active', isActive);
+          if (isActive) item.setAttribute('aria-current', 'page');
+          else item.removeAttribute('aria-current');
+        });
+        panels.forEach((panel) => { panel.hidden = panel.id !== `panel-${selectedPanel}`; });
+        document.querySelector('.main').scrollTo({ top: 0, behavior: 'smooth' });
+      });
+    });
+
+    const ppoInputs = ['ratio-input', 'advantage-input', 'epsilon-input'].map((id) => document.getElementById(id));
+    const ppoResult = document.getElementById('ppo-result');
+
+    function updatePpoCalculation() {
+      const [ratioInput, advantageInput, epsilonInput] = ppoInputs;
+      const ratio = Number(ratioInput.value);
+      const advantage = Number(advantageInput.value);
+      const epsilon = Number(epsilonInput.value);
+      if (![ratio, advantage, epsilon].every(Number.isFinite) || ratio < 0 || epsilon < 0 || epsilon >= 1) {
+        ppoResult.textContent = 'Enter a non-negative ratio and a clip range ε from 0 up to (but not including) 1.';
+        return;
+      }
+      const clippedRatio = Math.min(1 + epsilon, Math.max(1 - epsilon, ratio));
+      const plainTerm = ratio * advantage;
+      const clippedTerm = clippedRatio * advantage;
+      const objective = Math.min(plainTerm, clippedTerm);
+      const clippedBranch = clippedTerm < plainTerm;
+      let caseLabel;
+      let interpretation;
+      if (advantage === 0) {
+        caseLabel = 'A = 0';
+        interpretation = 'This sample has no policy-gradient signal.';
+      } else if (ratio >= 1 - epsilon && ratio <= 1 + epsilon) {
+        caseLabel = advantage > 0 ? 'Case 1' : 'Case 2';
+        interpretation = advantage > 0 ? 'Increase the action probability.' : 'Decrease the action probability.';
+      } else if (ratio < 1 - epsilon && advantage > 0) {
+        caseLabel = 'Case 3';
+        interpretation = 'Unclipped branch: increase probability back toward the interval.';
+      } else if (ratio < 1 - epsilon) {
+        caseLabel = 'Case 4';
+        interpretation = 'Clipped plateau: no further incentive to decrease probability.';
+      } else if (advantage > 0) {
+        caseLabel = 'Case 5';
+        interpretation = 'Clipped plateau: no further incentive to increase probability.';
+      } else {
+        caseLabel = 'Case 6';
+        interpretation = 'Unclipped branch: decrease probability back toward the interval.';
+      }
+      ppoResult.innerHTML = `<p>Allowed ratio interval: [${(1 - epsilon).toFixed(2)}, ${(1 + epsilon).toFixed(2)}]</p><p>Clipped ratio: ${clippedRatio.toFixed(3)} · Unclipped term: ${plainTerm.toFixed(3)} · Clipped term: ${clippedTerm.toFixed(3)}</p><p><strong>Sample objective: ${objective.toFixed(3)}</strong> · Selected: ${clippedBranch ? 'clipped branch' : 'unclipped branch'}</p><p><strong>${caseLabel}:</strong> ${interpretation}</p>`;
+    }
+    ppoInputs.forEach((input) => input.addEventListener('input', updatePpoCalculation));
+    updatePpoCalculation();
+
+    const gaeInputs = ['gae-delta-0', 'gae-delta-1', 'gae-delta-2', 'gae-delta-3', 'gae-gamma', 'gae-lambda']
+      .map((id) => document.getElementById(id));
+    const gaeResult = document.getElementById('gae-result');
+
+    function updateGaeCalculation() {
+      const values = gaeInputs.map((input) => Number(input.value));
+      const [delta0, delta1, delta2, delta3, gamma, lambda] = values;
+      if (values.some((value) => !Number.isFinite(value)) || gamma < 0 || gamma > 1 || lambda < 0 || lambda > 1) {
+        gaeResult.textContent = 'Enter finite TD errors and values of γ and λ between 0 and 1.';
+        return;
+      }
+      const weights = [1, gamma * lambda, (gamma * lambda) ** 2, (gamma * lambda) ** 3];
+      const deltas = [delta0, delta1, delta2, delta3];
+      const terms = deltas.map((delta, index) => weights[index] * delta);
+      const estimate = terms.reduce((sum, term) => sum + term, 0);
+      gaeResult.innerHTML = `<p>Weights: ${weights.map((weight) => weight.toFixed(4)).join(', ')}</p><p>Weighted residuals: ${terms.map((term) => term.toFixed(4)).join(' + ')}</p><p><strong>A₀ estimate: ${estimate.toFixed(4)}</strong></p>`;
+    }
+    gaeInputs.forEach((input) => input.addEventListener('input', updateGaeCalculation));
+    updateGaeCalculation();
+  </script>
+</body>
+</html>
